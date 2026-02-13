@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Restaurant Website – Final All Options</title>
+<style>
+body{font-family:Arial;margin:0;background:#f4f4f4}
+header{background:#b71c1c;color:#fff;padding:15px;text-align:center}
+.section{padding:15px}
+.card{background:#fff;padding:12px;margin-bottom:10px;border-radius:6px}
+button{background:#b71c1c;color:#fff;border:none;padding:6px 10px;border-radius:4px;margin:3px;cursor:pointer}
+button.del{background:#333}
+select,input,textarea{width:100%;padding:6px;margin-top:5px}
+.badge{padding:4px 8px;border-radius:4px;color:#fff}
+.open{background:green}
+.closed{background:red}
+img{max-width:100%;border-radius:6px}
+#login,#adminPanel,#orderBox{display:none}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="section card">
+<h3>Login</h3>
+<input placeholder="Any Email">
+<input type="password" placeholder="Any Password">
+<button onclick="login()">Login</button>
+</div>
+
+<header>
+<h2>🍽 Delicious Food</h2>
+<p>Home Delivery | Pickup</p>
+<span id="shopBadge" class="badge"></span>
+</header>
+
+<div class="section">
+<input id="search" placeholder="Search food or admin-login">
+</div>
+
+<div class="section" id="about"></div>
+
+<div class="section">
+<h3>Menu</h3>
+<div id="menu"></div>
+</div>
+
+<!-- ORDER -->
+<div id="orderBox" class="section card">
+<h3 id="oName"></h3>
+<img id="oImg">
+<select id="oFlavor"></select>
+<select id="oType" onchange="calcTotal()">
+<option>Pickup</option>
+<option>Delivery</option>
+</select>
+<select id="oPay">
+<option>Cash on Delivery</option>
+<option>Online Payment</option>
+</select>
+<textarea id="oNote" placeholder="Special instruction"></textarea>
+<p>Item ₹<span id="iPrice"></span></p>
+<p>Delivery ₹<span id="dPrice"></span></p>
+<b>Total ₹<span id="tPrice"></span></b>
+<input id="cName" placeholder="Name">
+<input id="cMobile" placeholder="Mobile">
+<textarea id="cAddr" placeholder="Address"></textarea>
+<button onclick="placeOrder()">Confirm Order</button>
+<button onclick="orderBox.style.display='none'">Cancel</button>
+</div>
+
+<div class="section card">
+<h3>Order Status</h3>
+<input id="track">
+<button onclick="checkStatus()">Check</button>
+<p id="statusTxt"></p>
+<h3>Your Orders</h3>
+<div id="history"></div>
+</div>
+
+<!-- ADMIN -->
+<div id="adminPanel" class="section">
+<h2>Admin Panel</h2>
+
+<div class="card">
+<button onclick="toggleShop()">Open / Close Shop</button>
+</div>
+
+<div class="card">
+<h3>About Info</h3>
+<input id="aPhone" placeholder="Phone">
+<input id="aEmail" placeholder="Email">
+<textarea id="aAddr" placeholder="Address"></textarea>
+<button onclick="saveAbout()">Save</button>
+</div>
+
+<div class="card">
+<h3>Add Menu</h3>
+<input id="mName" placeholder="Name">
+<input id="mPrice" placeholder="Price">
+<input id="mCat" placeholder="Category">
+<input id="mFlav" placeholder="Flavors comma separated">
+<input type="file" id="mImg">
+<button onclick="addMenu()">Add</button>
+</div>
+
+<div class="card">
+<h3>Menus</h3>
+<div id="adminMenus"></div>
+</div>
+
+<div class="card">
+<h3>Orders</h3>
+<div id="adminOrders"></div>
+</div>
+
+<button onclick="adminPanel.style.display='none'">Close Admin</button>
+</div>
+
+
+<!-- ========================= -->
+<!-- WEBSITE SCRIPT (OLD CODE) -->
+<!-- ========================= -->
+<script>
+let menus=JSON.parse(localStorage.menus||"[]");
+let orders=JSON.parse(localStorage.orders||"[]");
+let about=JSON.parse(localStorage.about||"{}");
+let shopOpen=localStorage.shopOpen!=="0";
+let cur=null;
+const DELIVERY=50;
+
+/* LOGIN */
+function login(){localStorage.login=1;location.reload()}
+if(!localStorage.login) login.style.display="block";
+
+/* ADMIN OPEN */
+search.onkeyup=e=>{
+ if(e.target.value==="admin-login"){
+  let p=prompt("Admin Password");
+  if(p==="1234") adminPanel.style.display="block";
+  e.target.value="";
+ }
+};
+
+function toggleShop(){
+ shopOpen=!shopOpen;
+ localStorage.shopOpen=shopOpen?"1":"0";
+ render();
+}
+
+function saveAbout(){
+ about={phone:aPhone.value,email:aEmail.value,address:aAddr.value};
+ localStorage.about=JSON.stringify(about);
+ render();
+}
+
+function addMenu(){
+ let r=new FileReader();
+ r.onload=()=>saveMenu(r.result);
+ if(mImg.files[0]) r.readAsDataURL(mImg.files[0]);
+ else saveMenu("");
+}
+function saveMenu(img){
+ menus.push({
+  name:mName.value,
+  price:+mPrice.value,
+  cat:mCat.value,
+  flav:mFlav.value.split(","),
+  img
+ });
+ localStorage.menus=JSON.stringify(menus);
+ mName.value=mPrice.value=mCat.value=mFlav.value="";
+ render();
+}
+
+function delMenu(i){
+ menus.splice(i,1);
+ localStorage.menus=JSON.stringify(menus);
+ render();
+}
+
+function openOrder(i){
+ cur=i;
+ let m=menus[i];
+ oName.innerText=m.name;
+ oImg.src=m.img;
+ oFlavor.innerHTML=m.flav.map(f=>`<option>${f}</option>`).join("");
+ iPrice.innerText=m.price;
+ calcTotal();
+ orderBox.style.display="block";
+}
+
+function calcTotal(){
+ let p=menus[cur].price;
+ let d=oType.value==="Delivery"?DELIVERY:0;
+ dPrice.innerText=d;
+ tPrice.innerText=p+d;
+}
+
+function placeOrder(){
+ let id="ORD"+Date.now();
+ let d=oType.value==="Delivery"?DELIVERY:0;
+ let t=menus[cur].price+d;
+ orders.push({
+  id,item:menus[cur].name,price:menus[cur].price,
+  total:t,type:oType.value,pay:oPay.value,
+  note:oNote.value,name:cName.value,
+  mobile:cMobile.value,address:cAddr.value,
+  status:"Pending",time:new Date().toLocaleString()
+ });
+ localStorage.orders=JSON.stringify(orders);
+ alert("Order ID: "+id);
+ orderBox.style.display="none";
+ render();
+}
+
+function checkStatus(){
+ let o=orders.find(x=>x.id===track.value);
+ statusTxt.innerText=o?`${o.status} | ₹${o.total}`:"Not Found";
+}
+
+function render(){
+ shopBadge.innerText=shopOpen?"Shop Open":"Shop Closed";
+ shopBadge.className="badge "+(shopOpen?"open":"closed");
+
+ about.innerHTML=about.phone?
+ `<h3>About</h3>${about.phone}<br>${about.email}<br>${about.address}`:"";
+
+ menu.innerHTML="";
+ adminMenus.innerHTML="";
+ adminOrders.innerHTML="";
+ history.innerHTML="";
+
+ menus.forEach((m,i)=>{
+  menu.innerHTML+=`
+  <div class="card">
+   <img src="${m.img}">
+   <b>${m.name}</b> ₹${m.price}<br>${m.cat}
+   <button ${shopOpen?"":"disabled"} onclick="openOrder(${i})">Order</button>
+  </div>`;
+  adminMenus.innerHTML+=`
+  <div class="card">${m.name} ₹${m.price}
+   <button class="del" onclick="delMenu(${i})">Delete</button>
+  </div>`;
+ });
+
+ orders.forEach((o,i)=>{
+  adminOrders.innerHTML+=`
+  <div class="card">
+   <b>${o.id}</b> ${o.time}<br>
+   ${o.item} ₹${o.total}<br>
+   ${o.name} ${o.mobile}<br>
+   ${o.address}<br>
+   <select onchange="orders[${i}].status=this.value;localStorage.orders=JSON.stringify(orders)">
+    <option ${o.status=="Pending"?"selected":""}>Pending</option>
+    <option ${o.status=="Approved"?"selected":""}>Approved</option>
+    <option ${o.status=="Processing"?"selected":""}>Processing</option>
+    <option ${o.status=="Delivered"?"selected":""}>Delivered</option>
+   </select>
+   <button class="del" onclick="orders.splice(${i},1);localStorage.orders=JSON.stringify(orders);render()">Delete</button>
+  </div>`;
+  history.innerHTML+=`<div class="card">${o.id} ₹${o.total} ${o.status}</div>`;
+ });
+}
+render();
+</script>
+
+
+<!-- =============================== -->
+<!-- FIREBASE SDK SETUP (ADDED NOW)  -->
+<!-- =============================== -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAdp2KrNUnbq-YaG27JrmAAKExr93sDQ44",
+    authDomain: "resturant-f22e8.firebaseapp.com",
+    projectId: "resturant-f22e8",
+    storageBucket: "resturant-f22e8.firebasestorage.app",
+    messagingSenderId: "905505170875",
+    appId: "1:905505170875:web:e09fdd035ef957c8af109e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+
+  console.log("🔥 Firebase Connected Successfully!", app);
+</script>
+
+</body>
+</html>
